@@ -1,0 +1,17 @@
+import { SAMPLE_DOCS, buildIndex, search, answer, chunkText, tokenize } from "./lib/rag.ts";
+let pass=0, fail=0; const eq=(n:string,c:boolean)=>{c?pass++:fail++;console.log(c?"PASS":"FAIL",n);};
+const idx = buildIndex(SAMPLE_DOCS);
+eq("chunks built", idx.length >= 3);
+eq("tokenize stopwords", !tokenize("What is the pricing?").includes("the"));
+eq("chunking splits long", chunkText("One sentence here. ".repeat(60)).length > 1);
+const h1 = search(idx, "How much does the Pro plan cost?");
+eq("pricing hit FAQ", h1.length>0 && h1[0].chunk.docTitle === "Product FAQ");
+eq("answer cites source", answer("Pro plan cost", h1).includes("[Product FAQ]"));
+const h2 = search(idx, "remote work days per week");
+eq("remote hit handbook", h2.length>0 && h2[0].chunk.docTitle === "Company Handbook");
+const h3 = search(idx, "database migrations reviewed");
+eq("eng hit", h3.length>0 && h3[0].chunk.docTitle === "Engineering Guide");
+eq("no match empty", search(idx, "quantum zebra spaceship").length === 0);
+eq("no match answer", answer("quantum zebra", []).includes("couldn't find"));
+eq("scores sorted", h1.every((h,i)=> i===0 || h1[i-1].score >= h.score));
+console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
